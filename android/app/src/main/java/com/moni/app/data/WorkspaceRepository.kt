@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.YearMonth
 import java.time.ZoneId
@@ -31,6 +32,15 @@ fun parseInstantOrNull(iso: String): Instant? =
             null
         }
     }
+
+/**
+ * Calendar date picked by the user (past or future) -> timestamptz ISO string.
+ * Today keeps the real current instant so same-day ordering stays natural; any other
+ * day is anchored at noon Lima time so no timezone can shift it to a neighbouring day.
+ */
+fun occurredAtFor(date: LocalDate): String =
+    if (date == LocalDate.now(LIMA_ZONE)) Instant.now().toString()
+    else date.atTime(12, 0).atZone(LIMA_ZONE).toInstant().toString()
 
 fun isInCurrentLimaMonth(iso: String): Boolean {
     val instant = parseInstantOrNull(iso) ?: return false

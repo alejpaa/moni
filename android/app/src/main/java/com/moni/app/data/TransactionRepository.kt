@@ -72,6 +72,7 @@ class TransactionRepository {
         categoryId: String,
         accountId: String?,
         note: String?,
+        occurredAt: String,
         reminderId: String? = null,
     ): Transaction =
         table.insert(
@@ -82,6 +83,7 @@ class TransactionRepository {
                 categoryId = categoryId,
                 accountId = accountId,
                 note = note,
+                occurredAt = occurredAt,
                 reminderId = reminderId,
             ),
         ) {

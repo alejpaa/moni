@@ -33,6 +33,7 @@ data class NewTransaction(
     @SerialName("category_id") val categoryId: String,
     @SerialName("account_id") val accountId: String?,
     val note: String? = null,
+    @SerialName("occurred_at") val occurredAt: String,
     val source: String = "manual",
     val status: String = "confirmed",
     @SerialName("reminder_id") val reminderId: String? = null,

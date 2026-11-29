@@ -82,7 +82,7 @@ private fun nextPeriodDate(base: LocalDate, freq: Frequency): LocalDate = when (
 @Composable
 internal fun AddTransactionSheet(
     state: UiState,
-    onAdd: (String, Double, String, String?, String?, RecurringInput?, () -> Unit) -> Unit,
+    onAdd: (String, Double, String, String?, String?, LocalDate, RecurringInput?, () -> Unit) -> Unit,
     onRetryCategories: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -95,8 +95,8 @@ internal fun AddTransactionSheet(
             categoriesError = state.categoriesError,
             accounts = state.accounts,
             onRetryCategories = onRetryCategories,
-            onSubmit = { type, amount, categoryId, accountId, note, recurring ->
-                onAdd(type, amount, categoryId, accountId, note, recurring, onDismiss)
+            onSubmit = { type, amount, categoryId, accountId, note, occurredOn, recurring ->
+                onAdd(type, amount, categoryId, accountId, note, occurredOn, recurring, onDismiss)
             },
         )
     }
@@ -128,7 +128,7 @@ internal fun ChoiceChip(label: String, icon: Int?, selected: Boolean, enabled: B
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddSheetContent(
     busy: Boolean,
@@ -138,7 +138,7 @@ private fun AddSheetContent(
     categoriesError: String?,
     accounts: List<Account>,
     onRetryCategories: () -> Unit,
-    onSubmit: (String, Double, String, String?, String?, RecurringInput?) -> Unit,
+    onSubmit: (String, Double, String, String?, String?, LocalDate, RecurringInput?) -> Unit,
 ) {
     var type by rememberSaveable { mutableStateOf(0) } // 0 = Gasto, 1 = Ingreso
     var amount by rememberSaveable { mutableStateOf("") }
@@ -152,6 +152,8 @@ private fun AddSheetContent(
     var nextDateIso by rememberSaveable { mutableStateOf(nextPeriodDate(LocalDate.now(LIMA_ZONE), Frequency.Monthly).toString()) }
     var dateCustomized by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var occurredOnIso by rememberSaveable { mutableStateOf(LocalDate.now(LIMA_ZONE).toString()) }
+    var showOccurredPicker by rememberSaveable { mutableStateOf(false) }
     var submitted by rememberSaveable { mutableStateOf(false) }
 
     val kind = if (type == 1) "income" else "expense"
@@ -176,7 +178,8 @@ private fun AddSheetContent(
                 dueDate = nextDateIso,
             )
         } else null
-        onSubmit(kind, value, category.id, accountId, cleanNote, recurring)
+        val occurredOn = runCatching { LocalDate.parse(occurredOnIso) }.getOrElse { LocalDate.now(LIMA_ZONE) }
+        onSubmit(kind, value, category.id, accountId, cleanNote, occurredOn, recurring)
     }
 
     SheetColumn {
@@ -241,6 +244,12 @@ private fun AddSheetContent(
                 }
             }
         }
+        DateField(
+            label = "Fecha",
+            iso = occurredOnIso,
+            enabled = !busy,
+            onClick = { showOccurredPicker = true },
+        )
         OutlinedTextField(
             value = note,
             onValueChange = { note = it },
@@ -307,29 +316,7 @@ private fun AddSheetContent(
                     },
                 )
                 val dateLabel = if (type == 1) "Próximo ingreso" else "Próximo cobro"
-                Box(Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = formatDate(nextDateIso),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(dateLabel) },
-                        trailingIcon = {
-                            LucideIcon(LucideR.drawable.lucide_ic_calendar, null, tint = MoniColors.mut)
-                        },
-                        singleLine = true,
-                        enabled = !busy,
-                        shape = FieldShape,
-                        colors = moniFieldColors(),
-                        textStyle = MaterialTheme.typography.bodyLarge.tabular,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Box(
-                        Modifier
-                            .matchParentSize()
-                            .clip(FieldShape)
-                            .clickable(enabled = !busy, role = Role.Button) { showDatePicker = true },
-                    )
-                }
+                DateField(label = dateLabel, iso = nextDateIso, enabled = !busy, onClick = { showDatePicker = true })
             }
         }
         AlertBanner(error)
@@ -341,43 +328,89 @@ private fun AddSheetContent(
         )
     }
 
+    if (showOccurredPicker) {
+        MoniDatePickerDialog(
+            initialIso = occurredOnIso,
+            onConfirm = { occurredOnIso = it },
+            onDismiss = { showOccurredPicker = false },
+        )
+    }
     if (showDatePicker) {
-        val initialMillis = remember(nextDateIso) {
-            runCatching { LocalDate.parse(nextDateIso) }.getOrElse { LocalDate.now(LIMA_ZONE) }
-                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        }
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            colors = DatePickerDefaults.colors(containerColor = MoniColors.card),
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { millis ->
-                            nextDateIso = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
-                            dateCustomized = true
-                        }
-                        showDatePicker = false
-                    },
-                ) { Text("Aceptar", color = MoniColors.iconStroke) }
+        MoniDatePickerDialog(
+            initialIso = nextDateIso,
+            onConfirm = {
+                nextDateIso = it
+                dateCustomized = true
             },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancelar", color = MoniColors.mut) }
-            },
-        ) {
-            DatePicker(
-                state = pickerState,
-                colors = DatePickerDefaults.colors(
-                    containerColor = MoniColors.card,
-                    titleContentColor = MoniColors.fg,
-                    headlineContentColor = MoniColors.fg,
-                    selectedDayContainerColor = MoniColors.acc,
-                    selectedDayContentColor = MoniColors.accFg,
-                    todayDateBorderColor = MoniColors.acc,
-                    todayContentColor = MoniColors.iconStroke,
-                ),
-            )
-        }
+            onDismiss = { showDatePicker = false },
+        )
+    }
+}
+
+/** Read-only field that opens a date picker on tap; shows [iso] (YYYY-MM-DD) formatted. */
+@Composable
+private fun DateField(label: String, iso: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = formatDate(iso),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { LucideIcon(LucideR.drawable.lucide_ic_calendar, null, tint = MoniColors.mut) },
+            singleLine = true,
+            enabled = enabled,
+            shape = FieldShape,
+            colors = moniFieldColors(),
+            textStyle = MaterialTheme.typography.bodyLarge.tabular,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(FieldShape)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        )
+    }
+}
+
+/** Material date picker (any date, past or future). [onConfirm] gets YYYY-MM-DD; the dialog then closes. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MoniDatePickerDialog(initialIso: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    val initialMillis = remember(initialIso) {
+        runCatching { LocalDate.parse(initialIso) }.getOrElse { LocalDate.now(LIMA_ZONE) }
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    }
+    val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        colors = DatePickerDefaults.colors(containerColor = MoniColors.card),
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        onConfirm(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString())
+                    }
+                    onDismiss()
+                },
+            ) { Text("Aceptar", color = MoniColors.iconStroke) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar", color = MoniColors.mut) }
+        },
+    ) {
+        DatePicker(
+            state = pickerState,
+            colors = DatePickerDefaults.colors(
+                containerColor = MoniColors.card,
+                titleContentColor = MoniColors.fg,
+                headlineContentColor = MoniColors.fg,
+                selectedDayContainerColor = MoniColors.acc,
+                selectedDayContentColor = MoniColors.accFg,
+                todayDateBorderColor = MoniColors.acc,
+                todayContentColor = MoniColors.iconStroke,
+            ),
+        )
     }
 }
 

@@ -22,6 +22,7 @@ import com.moni.app.data.TransactionRepository
 import com.moni.app.data.TxLite
 import com.moni.app.data.WorkspaceRepository
 import com.moni.app.data.isInCurrentLimaMonth
+import com.moni.app.data.occurredAtFor
 import com.moni.app.data.supabase
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -42,6 +43,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.io.IOException
 
 private const val RELOCK_BACKGROUND_MS = 30_000L
@@ -467,6 +469,7 @@ class MoniViewModel(
         categoryId: String,
         accountId: String?,
         note: String?,
+        occurredOn: LocalDate,
         recurring: RecurringInput? = null,
         onDone: () -> Unit = {},
     ) = run(busy = true, sheet = true) { seq ->
@@ -490,7 +493,7 @@ class MoniViewModel(
                 )
             }
             val createdTx = try {
-                repo.add(wsId, type, amount, categoryId, accountId, note, reminderId = createdReminder?.id)
+                repo.add(wsId, type, amount, categoryId, accountId, note, occurredAtFor(occurredOn), reminderId = createdReminder?.id)
             } catch (e: CancellationException) {
                 if (createdReminder != null) {
                     withContext(NonCancellable) { safeResult { reminderRepo.delete(wsId, createdReminder.id) } }
