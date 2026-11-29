@@ -32,6 +32,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: site.title, description: site.description },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
   formatDetection: { telephone: false },
+  verification: { google: "mRcbLx8sggzqs9_kTXminGNn0V3hicBqEVSRQk2VTPY" },
 };
 
 export const viewport: Viewport = {
