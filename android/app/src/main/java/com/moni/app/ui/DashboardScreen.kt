@@ -16,10 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,15 +43,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
-import com.moni.app.data.Account
-import com.moni.app.data.AccountBalance
 import com.moni.app.data.Category
 import com.moni.app.data.LIMA_ZONE
 import com.moni.app.data.Reminder
 import com.moni.app.data.Transaction
 import com.moni.app.data.TxLite
-import com.moni.app.data.computeBalanceTotals
-import com.moni.app.data.round2
 import com.moni.app.ui.theme.MoniColors
 import com.moni.app.ui.theme.tabular
 import kotlinx.coroutines.delay
@@ -138,8 +131,6 @@ fun DashboardScreen(
     val categoriesById = remember(state.allCategories) { state.allCategories.associateBy { it.id } }
     val latest = remember(state.transactions) { state.transactions.take(5) }
     val upcoming = remember(state.reminders) { state.reminders.filter { it.frequency != null && !it.isDone }.take(5) }
-    val balancesReady = state.accountsLoaded && state.balancesLoaded
-    val totals = remember(state.allAccounts, state.balances) { computeBalanceTotals(state.allAccounts, state.balances) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -173,30 +164,15 @@ fun DashboardScreen(
         }
         item(key = "hero") {
             Entrance(delayMs = 70, initialScale = 0.92f) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HeroCard(
-                        balance = income - expense,
-                        income = income,
-                        expense = expense,
-                        loaded = state.monthLoaded,
-                        month = monthLabel(),
-                        animateInitial = animateHero,
-                        onInitialAnimated = onHeroAnimated,
-                    )
-                    if (!balancesReady) {
-                        SkeletonBox(Modifier.padding(horizontal = 4.dp).width(180.dp).height(16.dp), radius = 6.dp)
-                    } else if (state.accounts.isNotEmpty()) {
-                        val availableReveal = rememberRevealState()
-                        Text(
-                            "Disponible en cuentas: ${formatSoles(totals.disponible, availableReveal.effectiveHidden)}",
-                            color = MoniColors.mut,
-                            style = MaterialTheme.typography.labelMedium.tabular,
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .revealOnTap(availableReveal, label = "Disponible en cuentas"),
-                        )
-                    }
-                }
+                HeroCard(
+                    balance = income - expense,
+                    income = income,
+                    expense = expense,
+                    loaded = state.monthLoaded,
+                    month = monthLabel(),
+                    animateInitial = animateHero,
+                    onInitialAnimated = onHeroAnimated,
+                )
             }
         }
         if (!state.isViewer && state.pending.isNotEmpty()) {
@@ -213,11 +189,6 @@ fun DashboardScreen(
                         onAnimated = onBarsAnimated,
                     )
                 }
-            }
-        }
-        if (balancesReady && state.accounts.isNotEmpty()) {
-            item(key = "accounts") {
-                Entrance(delayMs = 220) { AccountsSummary(state.accounts, state.balances) }
             }
         }
         if (upcoming.isNotEmpty()) {
@@ -386,47 +357,6 @@ private fun CategoryBarRow(
                     }
                 },
         )
-    }
-}
-
-@Composable
-private fun AccountsSummary(accounts: List<Account>, balances: Map<String, AccountBalance>) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Cuentas", color = MoniColors.fg, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 4.dp))
-        // Bleed to the screen edges so cards scroll under the gutter.
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 10.dp, horizontal = 2.dp),
-        ) {
-            items(accounts, key = { it.id }) { a ->
-                val debt = a.type == "credit_card"
-                val value = balances[a.id]?.effectiveBalance ?: a.openingBalance
-                val caption = if (debt) "Deuda" else "Saldo"
-                val reveal = rememberRevealState()
-                val shownValue = formatSoles(value, reveal.effectiveHidden)
-                SoftCard(
-                    Modifier
-                        .widthIn(min = 140.dp, max = 220.dp)
-                        .semantics(mergeDescendants = !reveal.globalHidden) {
-                            if (!reveal.globalHidden) {
-                                contentDescription = "${a.name}, $caption ${formatSoles(value)}"
-                            }
-                        },
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(a.name, color = MoniColors.mut, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            shownValue,
-                            color = if (debt && round2(value) > 0 && !reveal.effectiveHidden) MoniColors.exp else MoniColors.fg,
-                            style = MaterialTheme.typography.titleMedium.tabular,
-                            maxLines = 1,
-                            modifier = Modifier.revealOnTap(reveal, label = "${a.name}, $caption"),
-                        )
-                        if (debt) Text("Deuda", color = MoniColors.mut, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
-        }
     }
 }
 
