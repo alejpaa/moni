@@ -5,7 +5,7 @@
   color-scheme: light;
   --bg: #f7f6f8;
   --fg: #1f1e22;
-  --mut: #74727a;
+  --mut: #6b6970; /* AA: 5.0:1 on bg (was #74727a, 4.4:1) */
   --card: #ffffff;
   --line: #e7e5ea;
   --hero: #2b2a2f;
@@ -16,7 +16,7 @@
   --acc-tile: #efebfb;
   --acc-tint: #f4f1fd;
   --divider: #f0eef2;
-  --inc: #2f8f7a;
+  --inc: #267a69; /* AA: 5.2:1 on card (was #2f8f7a, 3.9:1) */
   --exp: #c2416b;
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -75,7 +75,7 @@ h2 {
 
 @layer components {
   .btn-primary {
-    @apply press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-acc px-5 text-base font-semibold text-acc-fg shadow-btn disabled:cursor-not-allowed disabled:opacity-70;
+    @apply press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-acc-ink px-5 text-base font-semibold text-acc-fg shadow-btn disabled:cursor-not-allowed disabled:opacity-70;
   }
   .field {
     @apply flex min-h-12 w-full items-center gap-2 rounded-input bg-card px-3.5 text-fg ring-1 ring-line transition-shadow focus-within:ring-2 focus-within:ring-acc;
@@ -122,8 +122,10 @@ h2 {
   from { opacity: 0; transform: translateY(24px) scale(0.85); }
   to { opacity: 1; transform: none; }
 }
-@keyframes bar-grow {
-  from { transform: scaleX(0); }
+/* Transform-only entrance for above-the-fold content: no opacity 0 start,
+   so the first paint (FCP/LCP) is not delayed. */
+@keyframes pop-in {
+  from { transform: translateY(12px) scale(0.98); }
   to { transform: none; }
 }
 @keyframes spin {
@@ -131,16 +133,13 @@ h2 {
 }
 
 .anim-rise { animation: rise-in 520ms var(--spring) both; animation-delay: var(--delay, 0ms); }
+.anim-pop { animation: pop-in 520ms var(--spring) both; }
 .anim-hero { animation: hero-in 520ms var(--spring) both; }
 .anim-new { animation: new-item 700ms var(--spring) both; }
 .anim-error { animation: fade-rise 250ms ease-out both; }
 .anim-peek { animation: peek-in 560ms var(--spring) both; animation-delay: 120ms; }
 .anim-spin { animation: spin 800ms linear infinite; }
-.goal-bar { transform-origin: left; animation: bar-grow 900ms var(--spring) 900ms both; }
 
-/* Landing scroll reveal: visible by default, hidden only once JS has measured it */
-.reveal { transition: opacity 520ms ease-out, transform 520ms var(--spring); transition-delay: var(--delay, 0ms); }
-.reveal[data-reveal="hidden"] { opacity: 0; transform: translateY(18px) scale(0.96); }
 
 dialog.sheet[open] { animation: sheet-in 400ms var(--spring) both; }
 dialog.sheet[open]::backdrop { animation: backdrop-in 250ms ease-out both; }

@@ -9,7 +9,7 @@ import AddSheet from "./add-sheet";
 import CategoryIcon from "./category-icon";
 import Review from "./review";
 import CountUp from "./count-up";
-import { MoniLockup, MoniMascot } from "./brand";
+import { MoniLockup, MoniMascot } from "../brand";
 
 type Filter = "all" | "income" | "expense";
 

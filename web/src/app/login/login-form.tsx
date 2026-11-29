@@ -23,14 +23,14 @@ const COPY = {
   signup: { title: "Crea tu cuenta", submit: "Crear cuenta", pending: "Creando cuenta…" },
 } as const;
 
-export default function LoginForm() {
-  const [mode, setMode] = useState<Mode>("signin");
+export default function LoginForm({ initialMode = "signin" }: { initialMode?: Mode }) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [pending, setPending] = useState(false);
 
   return (
     <div className="flex w-full max-w-[400px] flex-col items-center">
     <MoniMascot size={104} className="relative z-10 -mb-3" />
-    <div className="anim-rise w-full rounded-card bg-card p-6 shadow-card sm:p-8">
+    <div className="anim-pop w-full rounded-card bg-card p-6 shadow-card sm:p-8">
       <div className="mb-6">
         <MoniLockup />
         <h1 className="mt-1 text-[22px] font-bold">{COPY[mode].title}</h1>

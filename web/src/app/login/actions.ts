@@ -51,7 +51,7 @@ async function authenticate(mode: "signin" | "signup", formData: FormData): Prom
   } catch (e) {
     return { error: translateError(e instanceof Error ? e.message : ""), email };
   }
-  redirect("/");
+  redirect("/app");
 }
 
 export async function signIn(_prev: AuthState, formData: FormData) {

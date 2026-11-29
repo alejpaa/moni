@@ -28,7 +28,7 @@ Mirrors: `packages/shared/src/database.types.ts` (generated TS), `packages/share
 ## Request flow
 
 Web:
-1. Browser requests a page; `web/src/proxy.ts` refreshes the session cookie and redirects to `/login` if signed out.
+1. `/` is a static public landing (SEO, `robots.txt`, `sitemap.xml`, `llms.txt`). The dashboard lives at `/app`. `web/src/proxy.ts` refreshes the session cookie, sends signed-out users from `/app` to `/login` and signed-in users from `/` and `/login` to `/app`; with no auth cookie it skips the Supabase call.
 2. Server components create a client (`web/src/lib/supabase/server.ts`), call `getUser()` and query PostgREST with the user's JWT.
 3. Postgres applies RLS, so only rows of the user's workspaces are returned. Mutations go through server actions.
 

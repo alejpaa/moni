@@ -6,6 +6,13 @@ import type { Account, Category, TransactionType } from "@moni/shared";
 import CategoryIcon from "./category-icon";
 import { addTransaction, type AddState } from "./actions";
 
+const LIMA = "America/Lima";
+
+/** Today's calendar date in Lima as YYYY-MM-DD (what <input type="date"> expects). */
+function todayLima(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: LIMA }).format(new Date());
+}
+
 /** Modal sheet built on <dialog>: native focus trap, Esc to close, focus returns to the trigger. */
 export default function AddSheet({
   open,
@@ -61,7 +68,12 @@ function AddForm({
 }) {
   const uid = useId();
   const [type, setType] = useState<TransactionType>("expense");
-  const visibleCats = categories.filter((c) => c.kind === type);
+  const [categoryId, setCategoryId] = useState("");
+  const [date, setDate] = useState(todayLima);
+  const catsByKind: Record<TransactionType, Category[]> = {
+    expense: categories.filter((c) => c.kind === "expense"),
+    income: categories.filter((c) => c.kind === "income"),
+  };
   const [state, formAction, pending] = useActionState<AddState, FormData>(
     async (prev, fd) => {
       const next = await addTransaction(prev, fd);
@@ -73,6 +85,7 @@ function AddForm({
   const amountErr = state.fieldErrors?.amount;
   const catErr = state.fieldErrors?.category;
   const accErr = state.fieldErrors?.account;
+  const dateErr = state.fieldErrors?.date;
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-4 p-5 sm:p-6">
@@ -98,7 +111,10 @@ function AddForm({
                 name="type"
                 value={v}
                 checked={type === v}
-                onChange={() => setType(v as TransactionType)}
+                onChange={() => {
+                  setType(v as TransactionType);
+                  setCategoryId(""); // a category of the other kind no longer applies
+                }}
                 className="peer sr-only"
               />
               <span className="flex min-h-11 cursor-pointer items-center justify-center rounded-full text-sm font-semibold text-mut transition-colors peer-checked:bg-card peer-checked:text-fg peer-checked:shadow-chip peer-focus-visible:outline-2 peer-focus-visible:outline-acc">
@@ -133,18 +149,42 @@ function AddForm({
 
       <fieldset aria-describedby={catErr ? `${uid}-cat-err` : undefined}>
         <legend className="mb-1.5 text-sm font-medium">Categoría</legend>
-        {/* key resets the selection when the kind changes */}
-        <div key={type} className="grid max-h-44 grid-cols-2 gap-2 overflow-y-auto p-0.5">
-          {visibleCats.map((c) => (
-            <label key={c.id} className="relative">
-              <input type="radio" name="category_id" value={c.id} className="peer sr-only" />
-              <span className="flex min-h-11 cursor-pointer items-center gap-2 rounded-input bg-card px-2 text-sm font-medium ring-1 ring-line peer-checked:ring-2 peer-checked:ring-acc peer-focus-visible:outline-2 peer-focus-visible:outline-acc">
-                <CategoryIcon category={c.name} icon={c.icon} type={c.kind} />
-                <span className="truncate">{c.name}</span>
-              </span>
-            </label>
-          ))}
-          {visibleCats.length === 0 && <p className="col-span-2 text-sm text-mut">No hay categorías de este tipo.</p>}
+        {/* Both lists live in the same grid cell so the area keeps the height of the taller one and
+            toggling Gasto/Ingreso crossfades instead of unmounting (no blank frame, no resize). */}
+        <div className="grid max-h-44 overflow-y-auto p-0.5">
+          {(["expense", "income"] as const).map((kind) => {
+            const active = kind === type;
+            const list = catsByKind[kind];
+            return (
+              <div
+                key={kind}
+                inert={!active}
+                aria-hidden={!active}
+                className={`col-start-1 row-start-1 grid grid-cols-2 content-start gap-2 transition-opacity duration-200 ${
+                  active ? "opacity-100" : "pointer-events-none opacity-0"
+                }`}
+              >
+                {list.map((c) => (
+                  <label key={c.id} className="relative">
+                    <input
+                      type="radio"
+                      name="category_id"
+                      value={c.id}
+                      checked={categoryId === c.id}
+                      onChange={() => setCategoryId(c.id)}
+                      disabled={!active}
+                      className="peer sr-only"
+                    />
+                    <span className="flex min-h-11 cursor-pointer items-center gap-2 rounded-input bg-card px-2 text-sm font-medium ring-1 ring-line peer-checked:ring-2 peer-checked:ring-acc peer-focus-visible:outline-2 peer-focus-visible:outline-acc">
+                      <CategoryIcon category={c.name} icon={c.icon} type={c.kind} />
+                      <span className="truncate">{c.name}</span>
+                    </span>
+                  </label>
+                ))}
+                {list.length === 0 && <p className="col-span-2 text-sm text-mut">No hay categorías de este tipo.</p>}
+              </div>
+            );
+          })}
         </div>
         {catErr && <Err id={`${uid}-cat-err`}>{catErr}</Err>}
       </fieldset>
@@ -170,6 +210,25 @@ function AddForm({
           </select>
         </div>
         {accErr && <Err id={`${uid}-acc-err`}>{accErr}</Err>}
+      </div>
+
+      <div>
+        <label htmlFor={`${uid}-date`} className="mb-1.5 block text-sm font-medium">
+          Fecha
+        </label>
+        <div className="field" data-invalid={!!dateErr}>
+          <input
+            id={`${uid}-date`}
+            name="date"
+            type="date"
+            required
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            aria-invalid={!!dateErr}
+            aria-describedby={dateErr ? `${uid}-date-err` : undefined}
+          />
+        </div>
+        {dateErr && <Err id={`${uid}-date-err`}>{dateErr}</Err>}
       </div>
 
       <div>

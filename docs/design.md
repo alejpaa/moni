@@ -26,14 +26,14 @@ Grafito cálido neutro con lavanda como único color de marca. Minimalista. Impl
 |---|---|---|
 | bg | `#F7F6F8` | Fondo de pantalla |
 | fg | `#1F1E22` | Texto principal |
-| mut | `#74727A` | Texto secundario, fechas, etiquetas |
+| mut | `#6B6970` | Texto secundario, fechas, etiquetas (era `#74727A`; oscurecido 2026-11-24 para AA 4.5:1 sobre bg) |
 | card | `#FFFFFF` | Tarjetas, lista, formularios |
 | line | `#E7E5EA` | Bordes y divisores |
 | hero | `#2B2A2F` | Fondo de la tarjeta de balance |
 | heroFg | `#D4CCF6` | Texto sobre la tarjeta de balance |
-| acc | `#9C8CD9` | Botón primario, chip activo, foco |
+| acc | `#9C8CD9` | Chip activo, foco, sombras. **No como fondo de texto blanco** (2.9:1) |
 | accFg | `#FFFFFF` | Texto sobre acento |
-| inc | `#2F8F7A` | Montos de ingreso |
+| inc | `#267A69` | Montos de ingreso (era `#2F8F7A`, 3.9:1; oscurecido 2026-11-24 para AA) |
 | exp | `#C2416B` | Montos de gasto |
 
 Modo oscuro (borrador, sin aprobar): bg `#161518`, fg `#EDECF0`, mut `#9E9CA6`, card `#1F1E23`, line `#2E2C33`, hero `#26232F` / `#C8BEF5`, acc `#B4A7F5` / `#161518`, inc `#7DD8C0`, exp `#F28BAA`.
@@ -66,7 +66,7 @@ Aireado y premium: radios grandes, sombras difusas teñidas, **sin bordes** en t
 |---|---|---|
 | Tarjeta de balance (hero) | 22px | `0 10px 24px -10px rgba(43,42,47,.45)` |
 | Tarjeta / lista | 20px | `0 6px 20px -8px rgba(31,30,34,.12)`; divisores internos `#F0EEF2` 1px |
-| Botón primario | 18px | `0 8px 18px -8px rgba(156,140,217,.8)` (sombra lavanda) |
+| Botón primario (fondo `#6F5FC0` acc-ink, texto blanco 5.2:1) | 18px | `0 8px 18px -8px rgba(156,140,217,.8)` (sombra lavanda) |
 | Chips / filtros | pill (999px) | `0 1px 2px rgba(0,0,0,.06)` |
 | Icono de categoría | 10px | fondo `#EFEBFB` (lavanda muy clara) |
 | Inputs | 14px | fondo `card`, foco con anillo `acc` 2px |
@@ -148,6 +148,10 @@ Mapeo de categoría → icono (la categoría es texto libre: se normaliza a min�
 | (por defecto gasto) | `arrow-up-right` |
 
 Otros iconos de UI: añadir `plus`, eliminar `trash-2`, salir `log-out`, mostrar/ocultar contraseña `eye` / `eye-off`, email `mail`, contraseña `lock`, error `circle-alert`.
+
+## Landing pública (`/`)
+
+Página estática para visitantes sin sesión (los usuarios con sesión van a `/app`). Objetivo: SEO y que asistentes de IA (ChatGPT, Claude, Gemini, Perplexity) entiendan y recomienden Moni. Todo el texto público sale de `web/src/lib/site.ts`; **cada afirmación debe ser cierta en el código** y decir en qué plataforma está (web / Android). Contenido arriba del pliegue sin animaciones de opacidad (`.anim-pop`, solo transform) para no retrasar FCP/LCP. Archivos para IA: `/llms.txt` (índice) y `/llms-full.txt` (completo).
 
 ## Login (especificación UX)
 

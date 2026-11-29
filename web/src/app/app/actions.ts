@@ -9,7 +9,7 @@ export type AddState = {
   /** Increments on every successful add so the client can react once. */
   nonce: number;
   error?: string;
-  fieldErrors?: { amount?: string; category?: string; account?: string };
+  fieldErrors?: { amount?: string; category?: string; account?: string; date?: string };
 };
 
 type PgError = { code?: string; message?: string };
@@ -42,6 +42,21 @@ async function authed() {
   return supabase;
 }
 
+const LIMA_OFFSET = "-05:00"; // Lima has no DST
+
+/**
+ * `YYYY-MM-DD` (calendar date picked by the user, past or future) -> timestamptz.
+ * Today keeps the real current time so same-day ordering stays natural; any other day
+ * is anchored at noon Lima time so no timezone can shift it to a neighbouring day.
+ */
+function occurredAtFor(date: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const d = new Date(`${date}T12:00:00${LIMA_OFFSET}`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) return null;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
+  return date === today ? new Date().toISOString() : d.toISOString();
+}
+
 export async function addTransaction(prev: AddState, formData: FormData): Promise<AddState> {
   const supabase = await authed();
 
@@ -50,11 +65,13 @@ export async function addTransaction(prev: AddState, formData: FormData): Promis
   const categoryId = String(formData.get("category_id") ?? "");
   const accountId = String(formData.get("account_id") ?? "");
   const note = String(formData.get("note") ?? "").trim() || null;
+  const occurredAt = occurredAtFor(String(formData.get("date") ?? ""));
 
   const fieldErrors: NonNullable<AddState["fieldErrors"]> = {};
   if (!(amount > 0) || !Number.isFinite(amount)) fieldErrors.amount = "Introduce un monto mayor que 0";
   if (!categoryId) fieldErrors.category = "Elige una categoría";
   if (!accountId) fieldErrors.account = "Elige una cuenta";
+  if (!occurredAt) fieldErrors.date = "Elige una fecha válida";
   if (Object.keys(fieldErrors).length) return { ok: false, nonce: prev.nonce, fieldErrors };
 
   // user_id and workspace_id default to the caller; currency defaults to PEN.
@@ -64,13 +81,14 @@ export async function addTransaction(prev: AddState, formData: FormData): Promis
     category_id: categoryId,
     account_id: accountId,
     note,
+    occurred_at: occurredAt!,
     source: "manual",
     status: "confirmed",
   });
   if (error) {
     return { ok: false, nonce: prev.nonce, error: friendly(error, "No se pudo guardar el movimiento. Inténtalo de nuevo.") };
   }
-  revalidatePath("/");
+  revalidatePath("/app");
   return { ok: true, nonce: prev.nonce + 1 };
 }
 
@@ -78,7 +96,7 @@ export async function deleteTransaction(formData: FormData) {
   const supabase = await authed();
   const { error } = await supabase.from("transactions").delete().eq("id", String(formData.get("id")));
   if (error) throw new Error(friendly(error, "No se pudo eliminar el movimiento."));
-  revalidatePath("/");
+  revalidatePath("/app");
 }
 
 export type ReviewResult = { ok: boolean; error?: string };
@@ -95,7 +113,7 @@ export async function confirmTransaction(formData: FormData): Promise<ReviewResu
     .eq("id", String(formData.get("id")))
     .eq("status", "pending");
   if (error) return { ok: false, error: friendly(error, "No se pudo confirmar el movimiento.") };
-  revalidatePath("/");
+  revalidatePath("/app");
   return { ok: true };
 }
 
@@ -107,7 +125,7 @@ export async function ignoreTransaction(formData: FormData): Promise<ReviewResul
     .eq("id", String(formData.get("id")))
     .eq("status", "pending");
   if (error) return { ok: false, error: friendly(error, "No se pudo ignorar el movimiento.") };
-  revalidatePath("/");
+  revalidatePath("/app");
   return { ok: true };
 }
 

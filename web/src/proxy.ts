@@ -2,10 +2,20 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "@/lib/supabase/env";
 
-// Refreshes the Supabase session cookie on every request and redirects
-// signed-out users to /login (the landing at "/" is public). This is an optimistic check only: pages still
-// call getUser() and RLS enforces access in the database.
+// Refreshes the Supabase session cookie and routes by auth state:
+// - "/" is the public landing; signed-in users go to /app.
+// - "/app" requires a session; "/login" sends signed-in users to /app.
+// This is an optimistic check only: pages still call getUser() and RLS
+// enforces access in the database.
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+
+  // Anonymous visitors (and crawlers) on public pages: skip the auth round trip.
+  if (!hasAuthCookie && !pathname.startsWith("/app")) return NextResponse.next();
+
   let response = NextResponse.next({ request });
   const { url, key } = supabaseEnv();
 
@@ -31,17 +41,18 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
-  if (!user && path !== "/" && !path.startsWith("/login")) {
+  if (!user && pathname.startsWith("/app")) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
-  if (user && path.startsWith("/login")) {
-    return NextResponse.redirect(new URL("/", request.url));
+  if (user && (pathname === "/" || pathname.startsWith("/login"))) {
+    return NextResponse.redirect(new URL("/app", request.url));
   }
 
   return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|ico)$).*)"],
+  // Only pages: static assets and metadata files (robots, sitemap, llms.txt,
+  // manifest, OG image, icons) never need the session.
+  matcher: ["/", "/login", "/app/:path*"],
 };
